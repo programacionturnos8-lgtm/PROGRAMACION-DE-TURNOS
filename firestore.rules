@@ -1,0 +1,305 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Red de seguridad global por defecto (denegar todo lo no permitido explícitamente)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitivas y validadores reutilizables
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedEmail() &&
+        request.auth.token.email != null &&
+        request.auth.token.email.lower() == 'programacionturnos8@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (
+        isVerifiedEmail() && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+          (
+            request.auth.token.email != null &&
+            exists(/databases/$(database)/documents/adminEmails/$(request.auth.token.email.lower()))
+          )
+        )
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCedulaId(cedula) {
+      return cedula is string && cedula.size() >= 4 && cedula.size() <= 30 && cedula.matches('^[0-9a-zA-Z_\\-]+$');
+    }
+
+    function isValidAdminEmailId(emailId) {
+      return emailId is string &&
+        emailId.size() >= 5 &&
+        emailId.size() <= 180 &&
+        emailId.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    // Validación estricta de entidad Publication
+    function isValidPublication(data) {
+      return data.keys().hasAll([
+        'titulo',
+        'activeVersionId',
+        'lastSyncTime',
+        'totalCollaborators',
+        'totalShifts',
+        'equivalences',
+        'updatedAt',
+        'updatedByUid'
+      ]) &&
+      data.keys().hasOnly([
+        'titulo',
+        'activeVersionId',
+        'lastSyncTime',
+        'totalCollaborators',
+        'totalShifts',
+        'equivalences',
+        'updatedAt',
+        'updatedByUid'
+      ]) &&
+      data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 150 &&
+      isValidId(data.activeVersionId) &&
+      data.lastSyncTime is string && data.lastSyncTime.size() >= 1 && data.lastSyncTime.size() <= 200 &&
+      data.totalCollaborators is number && data.totalCollaborators >= 0 && data.totalCollaborators <= 50000 &&
+      data.totalShifts is number && data.totalShifts >= 0 && data.totalShifts <= 500000 &&
+      data.equivalences is list && data.equivalences.size() <= 150 &&
+      (data.equivalences.size() == 0 || data.equivalences[0] is map) &&
+      data.updatedAt == request.time &&
+      data.updatedByUid is string && data.updatedByUid.size() <= 128 && data.updatedByUid == request.auth.uid;
+    }
+
+    // Validación estricta de entidad PublishedCollaborator
+    function isValidCollaboratorDoc(data, pathCedula) {
+      return data.keys().hasAll([
+        'cedula',
+        'nombreCompleto',
+        'cargoDefault',
+        'funcionesDefault',
+        'jefeCoordId',
+        'jefeNombre',
+        'jefeTelefono',
+        'esOperarioProductividad',
+        'personalLinea',
+        'isAmbiguous',
+        'ambiguityDetail',
+        'turnos',
+        'updatedAt',
+        'updatedByUid'
+      ]) &&
+      data.keys().hasOnly([
+        'cedula',
+        'nombreCompleto',
+        'cargoDefault',
+        'funcionesDefault',
+        'jefeCoordId',
+        'jefeNombre',
+        'jefeTelefono',
+        'esOperarioProductividad',
+        'personalLinea',
+        'isAmbiguous',
+        'ambiguityDetail',
+        'turnos',
+        'updatedAt',
+        'updatedByUid'
+      ]) &&
+      isValidCedulaId(data.cedula) && data.cedula == pathCedula &&
+      data.nombreCompleto is string && data.nombreCompleto.size() >= 1 && data.nombreCompleto.size() <= 160 &&
+      data.cargoDefault is string && data.cargoDefault.size() <= 120 &&
+      data.funcionesDefault is string && data.funcionesDefault.size() <= 240 &&
+      data.jefeCoordId is string && data.jefeCoordId.size() <= 128 && data.jefeCoordId.matches('^[a-zA-Z0-9_\\-]*$') &&
+      data.jefeNombre is string && data.jefeNombre.size() <= 160 &&
+      data.jefeTelefono is string && data.jefeTelefono.size() <= 40 &&
+      data.esOperarioProductividad is bool &&
+      data.personalLinea is list && data.personalLinea.size() <= 250 &&
+      (data.personalLinea.size() == 0 || data.personalLinea[0] is map) &&
+      data.isAmbiguous is bool &&
+      data.ambiguityDetail is string && data.ambiguityDetail.size() <= 300 &&
+      data.turnos is list && data.turnos.size() <= 120 &&
+      (data.turnos.size() == 0 || data.turnos[0] is map) &&
+      data.updatedAt == request.time &&
+      data.updatedByUid is string && data.updatedByUid.size() <= 128 && data.updatedByUid == request.auth.uid;
+    }
+
+    // Validación estricta de entidad PublishedCoordinator
+    function isValidCoordinatorDoc(data, pathCoordId) {
+      return data.keys().hasAll([
+        'coordId',
+        'nombre',
+        'telefono',
+        'fotoUrl',
+        'updatedAt',
+        'updatedByUid'
+      ]) &&
+      data.keys().hasOnly([
+        'coordId',
+        'nombre',
+        'telefono',
+        'fotoUrl',
+        'updatedAt',
+        'updatedByUid'
+      ]) &&
+      isValidId(data.coordId) && data.coordId == pathCoordId &&
+      data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 160 &&
+      data.telefono is string && data.telefono.size() <= 40 &&
+      data.fotoUrl is string && data.fotoUrl.size() <= 60000 &&
+      data.updatedAt == request.time &&
+      data.updatedByUid is string && data.updatedByUid.size() <= 128 && data.updatedByUid == request.auth.uid;
+    }
+
+    // Validación estricta de entidad AdminUser
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'addedAt']) &&
+      data.keys().hasOnly(['email', 'role', 'addedAt']) &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 180 &&
+      data.role is string && data.role == 'admin' &&
+      data.addedAt == request.time;
+    }
+
+    // Validación estricta de entidad AdminEmailInvite
+    function isValidAdminEmailInvite(data, pathEmailId) {
+      return data.keys().hasAll(['email', 'role', 'addedByUid', 'addedByEmail', 'addedAt']) &&
+      data.keys().hasOnly(['email', 'role', 'addedByUid', 'addedByEmail', 'addedAt']) &&
+      isValidAdminEmailId(data.email) && data.email == pathEmailId &&
+      data.role is string && data.role == 'admin' &&
+      data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128 &&
+      data.addedByUid == request.auth.uid &&
+      data.addedByEmail is string && data.addedByEmail.size() >= 5 && data.addedByEmail.size() <= 180 &&
+      data.addedAt == request.time;
+    }
+
+    // Verificación de conexión inicial
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Publicaciones de turnos (lectura puntual para app compartida; listado y escritura solo admin)
+    match /publications/{pubId} {
+      allow get: if isValidId(pubId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(pubId) && isValidPublication(incoming());
+      allow update: if isAdmin() &&
+        isValidId(pubId) &&
+        isValidPublication(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'titulo',
+          'activeVersionId',
+          'lastSyncTime',
+          'totalCollaborators',
+          'totalShifts',
+          'equivalences',
+          'updatedAt',
+          'updatedByUid'
+        ]);
+      allow delete: if isAdmin() && isValidId(pubId);
+
+      // Subcolección de colaboradores por cédula (sin listado público para evitar extracción masiva)
+      match /collaborators/{cedula} {
+        allow get: if isValidId(pubId) && isValidCedulaId(cedula);
+        allow list: if isAdmin();
+        allow create: if isAdmin() &&
+          isValidId(pubId) &&
+          isValidCedulaId(cedula) &&
+          isValidCollaboratorDoc(incoming(), cedula) &&
+          exists(/databases/$(database)/documents/publications/$(pubId));
+        allow update: if isAdmin() &&
+          isValidId(pubId) &&
+          isValidCedulaId(cedula) &&
+          isValidCollaboratorDoc(incoming(), cedula) &&
+          incoming().cedula == existing().cedula &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'nombreCompleto',
+            'cargoDefault',
+            'funcionesDefault',
+            'jefeCoordId',
+            'jefeNombre',
+            'jefeTelefono',
+            'esOperarioProductividad',
+            'personalLinea',
+            'isAmbiguous',
+            'ambiguityDetail',
+            'turnos',
+            'updatedAt',
+            'updatedByUid'
+          ]);
+        allow delete: if isAdmin() && isValidId(pubId) && isValidCedulaId(cedula);
+      }
+
+      // Subcolección de coordinadores asignados (lectura puntual por ID desde turnos consultados; listado y escritura solo admin)
+      match /coordinators/{coordId} {
+        allow get: if isValidId(pubId) && isValidId(coordId);
+        allow list: if isAdmin();
+        allow create: if isAdmin() &&
+          isValidId(pubId) &&
+          isValidId(coordId) &&
+          isValidCoordinatorDoc(incoming(), coordId) &&
+          exists(/databases/$(database)/documents/publications/$(pubId));
+        allow update: if isAdmin() &&
+          isValidId(pubId) &&
+          isValidId(coordId) &&
+          isValidCoordinatorDoc(incoming(), coordId) &&
+          incoming().coordId == existing().coordId &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'nombre',
+            'telefono',
+            'fotoUrl',
+            'updatedAt',
+            'updatedByUid'
+          ]);
+        allow delete: if isAdmin() && isValidId(pubId) && isValidId(coordId);
+      }
+    }
+
+    // Administradores autorizados por UID
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSuperAdmin() && isValidId(userId) && isValidAdminUser(incoming());
+      allow update: if isSuperAdmin() &&
+        isValidId(userId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'addedAt']);
+      allow delete: if isSuperAdmin() && isValidId(userId);
+    }
+
+    // Lista blanca de correos Google autorizados como administradores
+    match /adminEmails/{emailId} {
+      allow get: if isVerifiedEmail() && isValidAdminEmailId(emailId) && (
+        isSuperAdmin() ||
+        (request.auth.token.email != null && request.auth.token.email.lower() == emailId)
+      );
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin() &&
+        isValidAdminEmailId(emailId) &&
+        isValidAdminEmailInvite(incoming(), emailId);
+      allow update: if isSuperAdmin() &&
+        isValidAdminEmailId(emailId) &&
+        isValidAdminEmailInvite(incoming(), emailId) &&
+        incoming().email == existing().email &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'addedByUid', 'addedByEmail', 'addedAt']);
+      allow delete: if isSuperAdmin() && isValidAdminEmailId(emailId);
+    }
+  }
+}

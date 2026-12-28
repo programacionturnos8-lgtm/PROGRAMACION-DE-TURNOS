@@ -1,0 +1,8 @@
+{
+  "name": "Remix Consulta Automática de Turnos ensayos nuevos",
+  "description": "Aplicación empresarial para consulta de programación de turnos y líneas de producción por cédula, con cruce de maestro de colaboradores y tabla de equivalencias de Excel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

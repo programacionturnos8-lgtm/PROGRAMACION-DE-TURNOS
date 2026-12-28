@@ -1,0 +1,278 @@
+{
+  "entities": {
+    "Publication": {
+      "title": "Publication",
+      "description": "Metadatos y tabla de equivalencias de una publicación oficial de turnos en la nube.",
+      "type": "object",
+      "properties": {
+        "titulo": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Nombre o etiqueta descriptiva de la publicación."
+        },
+        "activeVersionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID de versión activo cuyos colaboradores se consultan."
+        },
+        "lastSyncTime": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Marca legible de última carga o sincronización."
+        },
+        "totalCollaborators": {
+          "type": "number",
+          "description": "Total de colaboradores publicados."
+        },
+        "totalShifts": {
+          "type": "number",
+          "description": "Total de turnos programados publicados."
+        },
+        "equivalences": {
+          "type": "array",
+          "description": "Catálogo de códigos de turno y horarios extraídos del Excel."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha y hora de publicación en servidor."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID del administrador que publicó la programación."
+        }
+      },
+      "required": [
+        "titulo",
+        "activeVersionId",
+        "lastSyncTime",
+        "totalCollaborators",
+        "totalShifts",
+        "equivalences",
+        "updatedAt",
+        "updatedByUid"
+      ]
+    },
+    "PublishedCollaborator": {
+      "title": "PublishedCollaborator",
+      "description": "Programación individual de turnos de un colaborador indexada por número de cédula.",
+      "type": "object",
+      "properties": {
+        "cedula": {
+          "type": "string",
+          "maxLength": 30,
+          "pattern": "^[0-9a-zA-Z_\\-]+$",
+          "description": "Número de cédula limpio del colaborador."
+        },
+        "nombreCompleto": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Nombre completo del colaborador."
+        },
+        "cargoDefault": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Cargo principal del colaborador."
+        },
+        "funcionesDefault": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Funciones habituales del colaborador."
+        },
+        "jefeCoordId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "ID del jefe/coordinador asignado por defecto al colaborador."
+        },
+        "jefeNombre": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Nombre del jefe/coordinador asignado por defecto al colaborador."
+        },
+        "jefeTelefono": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Teléfono del jefe/coordinador asignado por defecto al colaborador."
+        },
+        "esOperarioProductividad": {
+          "type": "boolean",
+          "description": "Indica si el colaborador tiene funciones de operario de productividad."
+        },
+        "personalLinea": {
+          "type": "array",
+          "description": "Programación de compañeros asignados a la misma línea (sin cédulas)."
+        },
+        "isAmbiguous": {
+          "type": "boolean",
+          "description": "Indica si el nombre presenta homónimo ambiguo en el maestro."
+        },
+        "ambiguityDetail": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Detalle del conflicto de homónimo si aplica."
+        },
+        "turnos": {
+          "type": "array",
+          "description": "Listado de turnos asignados al colaborador."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de publicación."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID del administrador."
+        }
+      },
+      "required": [
+        "cedula",
+        "nombreCompleto",
+        "cargoDefault",
+        "funcionesDefault",
+        "jefeCoordId",
+        "jefeNombre",
+        "jefeTelefono",
+        "esOperarioProductividad",
+        "personalLinea",
+        "isAmbiguous",
+        "ambiguityDetail",
+        "turnos",
+        "updatedAt",
+        "updatedByUid"
+      ]
+    },
+    "PublishedCoordinator": {
+      "title": "PublishedCoordinator",
+      "description": "Perfil y contacto de un coordinador asignado en la programación publicada (nombre, teléfono y foto comprimida o URL).",
+      "type": "object",
+      "properties": {
+        "coordId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador estable del coordinador."
+        },
+        "nombre": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Nombre completo del coordinador."
+        },
+        "telefono": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Número telefónico o celular de contacto del coordinador."
+        },
+        "fotoUrl": {
+          "type": "string",
+          "maxLength": 60000,
+          "description": "URL de imagen o data URL comprimida del coordinador."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de publicación."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID del administrador."
+        }
+      },
+      "required": [
+        "coordId",
+        "nombre",
+        "telefono",
+        "fotoUrl",
+        "updatedAt",
+        "updatedByUid"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registro de administradores autorizados para publicar programaciones.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "addedAt"]
+    },
+    "AdminEmailInvite": {
+      "title": "AdminEmailInvite",
+      "description": "Correos de Google autorizados por el administrador principal para gestionar y publicar turnos desde otros equipos.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 180,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$",
+          "description": "Correo electrónico en minúsculas autorizado como administrador."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Rol asignado en consola."
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID del superadministrador que otorgó el acceso."
+        },
+        "addedByEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 180,
+          "description": "Correo del superadministrador que otorgó el acceso."
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor."
+        }
+      },
+      "required": ["email", "role", "addedByUid", "addedByEmail", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/publications/{pubId}": {
+      "schema": { "$ref": "#/entities/Publication" },
+      "description": "Publicación oficial de turnos y tabla de equivalencias compartida por link o QR."
+    },
+    "/publications/{pubId}/collaborators/{cedula}": {
+      "schema": { "$ref": "#/entities/PublishedCollaborator" },
+      "description": "Turnos individuales de cada colaborador accesibles únicamente por consulta puntual de cédula."
+    },
+    "/publications/{pubId}/coordinators/{coordId}": {
+      "schema": { "$ref": "#/entities/PublishedCoordinator" },
+      "description": "Perfiles de coordinadores asignados a los turnos publicados."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administradores autorizados por UID."
+    },
+    "/adminEmails/{emailId}": {
+      "schema": { "$ref": "#/entities/AdminEmailInvite" },
+      "description": "Lista blanca de correos Google autorizados para operar como administradores."
+    }
+  }
+}
